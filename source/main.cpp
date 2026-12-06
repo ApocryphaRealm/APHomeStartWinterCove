@@ -19,18 +19,22 @@
 
 namespace
 {
+	// SKSE's load interface stays valid for the whole session; kept so DevBenchTool can ask whether DevBench is loaded.
+	const SKSE::LoadInterface* g_skse = nullptr;
+
 	void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
 	{
 		switch (a_msg->type)
 		{
-		case SKSE::MessagingInterface::kPostLoad:
-			DevBenchTool::Init(false);
-			break;
 		case SKSE::MessagingInterface::kDataLoaded:
 			strings::Configure(home::kTranslationStem);
 			// With no home there is no option: it would start a game in a house that is not there.
 			if (start::Install()) { apmenu::Install(); }
-			DevBenchTool::Init(true);
+			DevBenchTool::Init(g_skse, false);
+			break;
+		case SKSE::MessagingInterface::kNewGame:
+		case SKSE::MessagingInterface::kPostLoadGame:
+			DevBenchTool::Init(g_skse, true);  // retry (rule 17); a no-op once registered or when DevBench is not loaded
 			break;
 		default:
 			break;
@@ -46,6 +50,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 		return true;
 	}
 	SKSE::Init(a_skse);
+	g_skse = a_skse;
 
 	settings::Init(home::kIniName);
 	settings::ApplyLogLevel();

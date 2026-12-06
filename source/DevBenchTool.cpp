@@ -97,15 +97,29 @@ namespace DevBenchTool
 		}
 	}
 
-	void Init(bool a_lastAttempt)
+	void Init(const SKSE::LoadInterface* a_skse, bool a_lastAttempt)
 	{
 		static bool registered = false;
+		static bool reported = false;
 		if (registered) { return; }
+
+		// Ask SKSE whether a plugin named "devbench" is loaded BEFORE dispatching to it: CommonLibSSE-NG's Dispatch logs
+		// "[warning] Failed to dispatch message to devbench" whenever the receiver is missing or not listening yet, which is
+		// every player's game (DevBench is a test tool, not a requirement) and was reported as an error on Nexus.
+		if (!a_skse || !a_skse->GetPluginInfo(DevBenchAPI::DevBenchPluginName))
+		{
+			if (!reported)
+			{
+				logger::info("DevBench not loaded; the \"aphomestartwintercove.start\" test tool is not registered");
+				reported = true;
+			}
+			return;
+		}
 
 		DevBenchAPI::IDevBenchInterface001* devBench = DevBenchAPI::GetDevBenchInterface001();
 		if (!devBench)
 		{
-			if (a_lastAttempt) { logger::info("DevBench not detected; skipping the \"aphomestartwintercove.start\" tool"); }
+			if (a_lastAttempt) { logger::info("DevBench is loaded but did not answer; skipping the \"aphomestartwintercove.start\" tool"); }
 			return;
 		}
 
